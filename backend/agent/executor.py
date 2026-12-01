@@ -66,7 +66,8 @@ def run_test(
         str(script),
         f"--junitxml={xml_path}",
         f"--output={out / 'artifacts'}",
-        "--screenshot=only-on-failure",
+        "--video=on",
+        "--screenshot=on",
         "--tracing=retain-on-failure",
     ]
     if not config.HEADLESS:
@@ -122,6 +123,7 @@ def run_test(
             "duration_sec": duration,
             "screenshots": sorted(str(p) for p in artifacts.rglob("*.png")),
             "traces": sorted(str(p) for p in artifacts.rglob("trace.zip")),
+            "videos": sorted(str(p) for p in artifacts.rglob("*.webm")),
             "run_dir": str(out),
             "log_path": str(log_path),
         }

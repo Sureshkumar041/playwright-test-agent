@@ -7,9 +7,12 @@ import os
 from html import escape
 from pathlib import Path
 
+from agent.steps import step_statuses
+
 logger = logging.getLogger(__name__)
 
 COLORS = {"passed": "#1a7f37", "failed": "#cf222e", "error": "#d4760a"}
+ICONS = {"passed": "✅", "failed": "❌", "not_run": "⏸"}  # anything else: "?"
 
 CSS = """
 body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 24px 16px;
@@ -25,7 +28,7 @@ th, td { border: 1px solid #d0d7de; padding: 6px 8px; text-align: left; vertical
 th { background: #f6f8fa; }
 pre { background: #f6f8fa; border: 1px solid #d0d7de; padding: 12px; overflow-x: auto;
       font-size: 13px; white-space: pre-wrap; word-break: break-word; }
-img { max-width: 100%; border: 1px solid #d0d7de; }
+img, video { max-width: 100%; border: 1px solid #d0d7de; }
 .ok { color: #1a7f37; font-weight: 600; } .failed { color: #cf222e; font-weight: 600; }
 """
 
@@ -38,13 +41,14 @@ def _rows(rows: list[list]) -> str:
     )
 
 
-def _plan_section(plan: dict) -> str:
-    steps = [[s.get("step"), s.get("action"), s.get("target"), s.get("value"), s.get("expected")]
-             for s in plan.get("steps", [])]
+def _plan_section(plan: dict, statuses: list[dict]) -> str:
+    icon = {s["step"]: ICONS.get(s["status"], "?") for s in statuses}
+    steps = [[icon.get(s.get("step"), ""), s.get("step"), s.get("action"), s.get("target"),
+              s.get("value"), s.get("expected")] for s in plan.get("steps", [])]
     assumptions = "".join(f"<li>{escape(str(a))}</li>" for a in plan.get("assumptions", []))
     return (
         f"<h2>Test plan</h2><p>{escape(plan.get('summary', ''))}</p>"
-        "<table><tr><th>#</th><th>Action</th><th>Target</th><th>Value</th><th>Expected</th></tr>"
+        "<table><tr><th>Status</th><th>#</th><th>Action</th><th>Target</th><th>Value</th><th>Expected</th></tr>"
         f"{_rows(steps)}</table>"
         f"<p><b>Final expected:</b> {escape(plan.get('final_expected', ''))}</p>"
         f"<p><b>Assumptions:</b></p><ul>{assumptions or '<li>(none)</li>'}</ul>"
@@ -61,9 +65,12 @@ def _result_section(result: dict, run_dir: Path) -> str:
     for f in result["failures"]:
         html += (f"<h3>{escape(f['test'])}</h3><p class='failed'>{escape(f['message'])}</p>"
                  f"<pre>{escape(f['details'])}</pre>")
-    for shot in result["screenshots"]:
-        rel = os.path.relpath(shot, run_dir)
-        html += f"<h2>Screenshot</h2><p class='muted'>{escape(rel)}</p><img src='{escape(rel)}' alt='screenshot'>"
+    for video in result.get("videos", []):  # older runs have no video
+        rel = escape(os.path.relpath(video, run_dir))
+        html += f"<h2>Video</h2><p class='muted'>{rel}</p><video controls src='{rel}'></video>"
+    if result["screenshots"]:
+        rel = escape(os.path.relpath(result["screenshots"][-1], run_dir))
+        html += f"<h2>Final screenshot</h2><p class='muted'>{rel}</p><img src='{rel}' alt='final screenshot'>"
     for trace in result["traces"]:
         html += (f"<h2>Trace</h2><p class='muted'>{escape(os.path.relpath(trace, run_dir))}</p>"
                  f"<pre>playwright show-trace {escape(trace)}</pre>")
@@ -94,10 +101,18 @@ def write_report(run: dict, run_dir: Path) -> Path:
     body += f"<h2>Steps</h2><table><tr><th>Step</th><th>Status</th><th>Duration</th></tr>{steps}</table>"
 
     # Later sections only appear if their files/results exist.
+    script = run_dir / "test_generated.py"
+    code = script.read_text(encoding="utf-8") if script.exists() else ""
     if (run_dir / "plan.json").exists():
-        body += _plan_section(json.loads((run_dir / "plan.json").read_text(encoding="utf-8")))
-    if (run_dir / "test_generated.py").exists():
-        code = (run_dir / "test_generated.py").read_text(encoding="utf-8")
+        plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8"))
+        statuses = run.get("step_statuses")
+        if statuses is None and run.get("executor") and code:  # older run.json: compute now
+            computed = step_statuses(code, plan.get("steps", []), run["executor"])
+            statuses, run["final_check_failed"] = computed["steps"], computed["final_check_failed"]
+        body += _plan_section(plan, statuses or [])
+        if run.get("final_check_failed"):
+            body += "<p class='alert'>All steps passed, but a final check failed.</p>"
+    if code:
         body += f"<h2>Generated script</h2><pre>{escape(code)}</pre>"
     if run.get("executor"):
         body += _result_section(run["executor"], run_dir)

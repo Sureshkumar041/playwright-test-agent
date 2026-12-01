@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 import time
 from datetime import datetime
@@ -16,6 +17,7 @@ from agent.login import auto_login
 from agent.page_reader import read_page
 from agent.planner import make_plan
 from agent.report import write_report
+from agent.steps import step_statuses
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +118,12 @@ def run_pipeline(
             if result["status"] == "error":  # pytest itself could not run the script
                 run["failed_step"] = "Execute"
                 run["error"] = result["failures"][0]["message"] if result["failures"] else "pytest error"
+            statuses = step_statuses(script.read_text(encoding="utf-8"), plan["steps"], result)
+            run["step_statuses"] = statuses["steps"]
+            run["final_check_failed"] = statuses["final_check_failed"]
+            run["videos"] = [os.path.relpath(v, run_dir) for v in result["videos"]]
+            shots = result["screenshots"]
+            run["final_screenshot"] = os.path.relpath(shots[-1], run_dir) if shots else None
 
         run["finished_at"] = datetime.now().isoformat(timespec="seconds")
         run["duration_sec"] = round(sum(s["duration_sec"] for s in run["steps"]), 2)
