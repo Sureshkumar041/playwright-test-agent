@@ -37,3 +37,9 @@ SNAPSHOT_MAX_CHARS: int = int(os.getenv("SNAPSHOT_MAX_CHARS") or 15000)
 # Fake AI mode: Plan and Develop load fixtures/fake_run/ instead of calling Claude.
 FAKE_AI: bool = _bool("FAKE_AI", False)
 FAKE_RUN_DIR = BACKEND_DIR / "fixtures" / "fake_run"
+
+# API server (python api.py) and the frontend allowed by CORS.
+API_HOST: str = os.getenv("API_HOST") or "127.0.0.1"
+API_PORT: int = int(os.getenv("API_PORT") or 8100)
+API_RELOAD: bool = _bool("API_RELOAD", False)
+FRONTEND_ORIGIN: str = os.getenv("FRONTEND_ORIGIN") or "http://localhost:3000"

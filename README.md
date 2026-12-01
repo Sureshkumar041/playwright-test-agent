@@ -32,6 +32,17 @@ cd backend
 playwright codegen --save-storage=auth.json <url>
 ```
 
+## API
+
+Run from `backend/` (host, port, reload and the allowed frontend origin come from `.env`):
+
+```bash
+python api.py                        # http://127.0.0.1:8100 by default
+FAKE_AI=true python api.py           # no Claude calls: plan/script come from fixtures/fake_run/
+```
+
+`uvicorn api:app --port 8100` still works too (then uvicorn's own options apply).
+
 ## Tests
 
 ```bash

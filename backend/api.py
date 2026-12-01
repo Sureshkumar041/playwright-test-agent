@@ -1,4 +1,4 @@
-"""HTTP API for the frontend. Run from backend/:  uvicorn api:app --port 8100
+"""HTTP API for the frontend. Run from backend/:  python api.py  (settings in .env)
 
 Credentials in POST /api/runs are passed straight to run_pipeline: never stored,
 logged or returned.
@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, SecretStr
+import uvicorn
 
 from agent import config, runs_store
 from main import run_pipeline
@@ -33,7 +34,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Playwright test agent", lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"]
+    CORSMiddleware, allow_origins=[config.FRONTEND_ORIGIN], allow_methods=["*"], allow_headers=["*"]
 )
 
 
@@ -125,3 +126,15 @@ def get_file(run_id: str, path: str) -> FileResponse:
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "fake_ai": config.FAKE_AI}
+
+
+if __name__ == "__main__":
+    # With reload on, watch the app code only: runs write .py files under output/,
+    # which must not restart the server mid-run (excludes need watchfiles).
+    reload_options = {
+        "reload_dirs": [str(config.BACKEND_DIR)],
+        "reload_excludes": [str(config.OUTPUT_DIR), str(config.FAKE_RUN_DIR.parent),
+                            str(config.BACKEND_DIR / "samples")],
+    } if config.API_RELOAD else {}
+    uvicorn.run("api:app", host=config.API_HOST, port=config.API_PORT,
+                reload=config.API_RELOAD, **reload_options)
