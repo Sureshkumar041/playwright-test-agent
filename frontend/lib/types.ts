@@ -90,6 +90,7 @@ export interface RunSummary {
   scenario: string | null;
   url: string | null;
   status: RunStatus | null;
+  fake_ai?: boolean;
   started_at: string | null;
   duration_sec: number | null;
   total_tokens: number;

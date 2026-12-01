@@ -14,7 +14,11 @@ export default function MediaPanel({ run, runId }: { run: Run; runId: string }) 
     <div className="space-y-6">
       {videos[0] && (
         <figure>
-          <video controls preload="metadata" src={fileUrl(runId, videos[0])} className="w-full rounded border border-rule bg-ink" />
+          <video
+            controls preload="metadata" src={fileUrl(runId, videos[0])}
+            poster={screenshot ? fileUrl(runId, screenshot) : undefined}
+            className="w-full rounded border border-rule bg-surface"
+          />
           <figcaption className="mt-1.5 text-sm text-muted">Recording of the test run</figcaption>
         </figure>
       )}
@@ -22,7 +26,7 @@ export default function MediaPanel({ run, runId }: { run: Run; runId: string }) 
         <figure>
           <a href={fileUrl(runId, screenshot)} target="_blank" rel="noreferrer">
             {/* eslint-disable-next-line @next/next/no-img-element -- served by the backend, not optimisable */}
-            <img src={fileUrl(runId, screenshot)} alt="The page at the end of the test" className="w-full rounded border border-rule" />
+            <img src={fileUrl(runId, screenshot)} alt="The page at the end of the test" className="max-h-[560px] w-full rounded border border-rule bg-surface object-contain object-top" />
           </a>
           <figcaption className="mt-1.5 text-sm text-muted">Final screenshot · click to open full size</figcaption>
         </figure>

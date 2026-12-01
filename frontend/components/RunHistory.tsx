@@ -43,7 +43,7 @@ export default function RunHistory() {
             <Link href={href(r)} className="flex gap-3 py-3">
               <span className="mt-1"><StatusIcon kind={kind(r)} /></span>
               <span className="min-w-0">
-                <span className="block font-medium">{r.scenario}</span>
+                <span className="block font-medium">{r.scenario}{r.fake_ai && <FakeTag />}</span>
                 <span className="block truncate font-mono text-[13px] text-muted">{shortUrl(r.url)}</span>
                 <span className="block text-sm text-muted">
                   {formatDate(r.started_at)} · {formatDuration(r.duration_sec)}
@@ -73,7 +73,10 @@ export default function RunHistory() {
               onClick={() => router.push(href(r))}
               className="cursor-pointer border-b border-rule align-top hover:bg-surface"
             >
-              <td className="whitespace-nowrap py-3 pr-4"><StatusBadge kind={kind(r)} /></td>
+              <td className="whitespace-nowrap py-3 pr-4">
+                <StatusBadge kind={kind(r)} />
+                {r.fake_ai && <FakeTag />}
+              </td>
               <td className="py-3 pr-4">
                 <Link href={href(r)} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium hover:underline">
                   {r.scenario}
@@ -82,11 +85,19 @@ export default function RunHistory() {
               <td className="max-w-[220px] truncate py-3 pr-4 font-mono text-[13px] text-muted">{shortUrl(r.url)}</td>
               <td className="whitespace-nowrap py-3 pr-4">{formatDate(r.started_at)}</td>
               <td className="whitespace-nowrap py-3 pr-4 text-right font-mono text-[13px]">{formatDuration(r.duration_sec) || "–"}</td>
-              <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">{formatTokens(r.total_tokens)}</td>
+              <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">{formatTokens(r.total_tokens, r.fake_ai)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </>
+  );
+}
+
+function FakeTag() {
+  return (
+    <span title="Plan and script came from fixtures; Claude was not called." className="ml-2 rounded border border-error/40 px-1.5 py-px align-[1px] text-xs font-medium text-error">
+      Fake AI
+    </span>
   );
 }

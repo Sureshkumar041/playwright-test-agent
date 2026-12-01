@@ -22,7 +22,7 @@ export default function RunHeader({ run }: { run: Run }) {
         {run.target_url && <Meta label="Target"><span className="break-all font-mono text-[13px]">{run.target_url}</span></Meta>}
         <Meta label="Started">{formatDate(run.started_at)}</Meta>
         {run.duration_sec != null && <Meta label="Duration">{formatDuration(run.duration_sec)}</Meta>}
-        <Meta label="Usage">{formatTokens(tokens)}</Meta>
+        <Meta label="Usage">{formatTokens(tokens, run.fake_ai)}</Meta>
         {run.fake_ai && <Meta label="Mode"><span className="text-error">Fake AI</span></Meta>}
       </dl>
     </header>

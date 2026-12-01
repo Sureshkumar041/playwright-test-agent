@@ -43,7 +43,7 @@ export default function RunView({ params }: { params: Promise<{ id: string }> })
       {finished && (
         <div className="mt-10 space-y-12">
           {(run.plan || run.executor) && (
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_480px]">
               {run.plan ? <StepResults run={run} /> : <div />}
               {run.executor && (
                 <div>

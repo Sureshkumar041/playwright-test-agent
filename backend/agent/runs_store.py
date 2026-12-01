@@ -73,6 +73,7 @@ def list_runs(limit: int = 50) -> list[dict]:
             "scenario": run.get("scenario"),
             "url": run.get("url"),
             "status": run.get("status"),
+            "fake_ai": run.get("fake_ai", False),
             "started_at": run.get("started_at"),
             "duration_sec": run.get("duration_sec"),
             "total_tokens": sum(t["input_tokens"] + t["output_tokens"] for t in run.get("tokens", [])),

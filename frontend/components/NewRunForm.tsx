@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, startRun } from "@/lib/api";
 import { Field, inputClass } from "./Field";
 
@@ -18,6 +18,27 @@ export default function NewRunForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; runId?: string } | null>(null);
 
+  // Next.js keeps visited pages alive (cacheComponents), and browsers may restore them from
+  // the back/forward cache, so the form must reset itself instead of relying on a remount.
+  function reset() {
+    setUrl("");
+    setScenario("");
+    setTargetUrl("");
+    setNeedsLogin(false);
+    setUsername("");
+    setPassword("");
+    setBusy(false);
+    setError(null);
+  }
+
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) reset(); // restored from the back/forward cache
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -32,6 +53,7 @@ export default function NewRunForm() {
     setPassword("");
     try {
       const { run_id } = await startRun(body);
+      reset();
       router.push(`/runs/${run_id}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong.";

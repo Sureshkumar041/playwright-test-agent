@@ -12,7 +12,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new ApiError(0, `The backend at ${API_URL} didn't answer in time. Check that it is running, then try again.`);
+    }
     throw new ApiError(0, `Can't reach the backend at ${API_URL}. Check that it is running.`);
   }
   if (!res.ok) {
@@ -34,11 +37,14 @@ export interface NewRun {
 export const getHealth = () => request<{ status: string; fake_ai: boolean }>("/api/health");
 export const listRuns = () => request<RunSummary[]>("/api/runs");
 export const getRun = (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`);
+const START_TIMEOUT_MS = 15_000;
+
 export const startRun = (body: NewRun) =>
   request<{ run_id: string }>("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(START_TIMEOUT_MS), // stop waiting; the form re-enables
   });
 
 /** URL of a file inside a run folder, served by the backend. */

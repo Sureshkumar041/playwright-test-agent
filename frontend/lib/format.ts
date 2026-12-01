@@ -12,8 +12,8 @@ export function formatDuration(sec: number | null | undefined): string {
   return sec < 60 ? `${sec.toFixed(1)} s` : `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`;
 }
 
-export function formatTokens(n: number): string {
-  return `${n.toLocaleString("en-GB")} tokens`;
+export function formatTokens(n: number, fakeAi = false): string {
+  return fakeAi ? "—" : `${n.toLocaleString("en-GB")} tokens`;
 }
 
 export function shortUrl(url: string | null | undefined): string {
