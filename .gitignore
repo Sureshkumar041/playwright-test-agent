@@ -1,0 +1,7 @@
+.venv/
+.env
+backend/output/
+auth.json
+test-results/
+__pycache__/
+.pytest_cache/

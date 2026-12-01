@@ -1,0 +1,4 @@
+playwright==1.65.2
+pytest-playwright==0.10.0
+anthropic==2.15.0
+python-dotenv==1.2.4
