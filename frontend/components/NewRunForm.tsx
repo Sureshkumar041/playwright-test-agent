@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useState } from "react";
 import { ApiError, startRun } from "@/lib/api";
 import { Field, inputClass } from "./Field";
 
@@ -18,8 +18,9 @@ export default function NewRunForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; runId?: string } | null>(null);
 
-  // Next.js keeps visited pages alive (cacheComponents), and browsers may restore them from
-  // the back/forward cache, so the form must reset itself instead of relying on a remount.
+  // Next.js keeps visited pages alive but hidden (cacheComponents / React Activity), and
+  // browsers may restore whole pages from their back/forward cache. The form must start empty
+  // on every visit and credentials must not survive leaving the page, so it resets itself.
   function reset() {
     setUrl("");
     setScenario("");
@@ -30,6 +31,10 @@ export default function NewRunForm() {
     setBusy(false);
     setError(null);
   }
+
+  // Runs when the page is hidden by a client-side navigation (link, back/forward) or unmounted.
+  // useLayoutEffect so the reset happens before the page is hidden, with no stale flash.
+  useLayoutEffect(() => () => reset(), []);
 
   useEffect(() => {
     const onPageShow = (e: PageTransitionEvent) => {

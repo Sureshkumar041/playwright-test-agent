@@ -14,7 +14,13 @@ export default function RunHistory() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    listRuns().then(setRuns).catch((err: Error) => setError(err.message));
+    // Re-runs each time the page becomes visible again, so the list is always current.
+    listRuns()
+      .then((list) => {
+        setRuns(list);
+        setError(null);
+      })
+      .catch((err: Error) => setError(err.message));
   }, []);
 
   if (error) return <p role="alert" className="mt-6 text-failed">{error}</p>;
