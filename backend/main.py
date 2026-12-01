@@ -1,7 +1,6 @@
 """Run the full agent: [LOGIN ->] READ PAGE -> PLAN -> DEVELOP -> EXECUTE, then write a report."""
 
 import argparse
-import json
 import logging
 import os
 import sys
@@ -10,9 +9,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from agent import config, llm
+from agent import config, llm, runs_store
 from agent.developer import write_script
 from agent.executor import run_test
+from agent.fake_ai import fake_plan, fake_script
 from agent.login import auto_login
 from agent.page_reader import read_page
 from agent.planner import make_plan
@@ -22,9 +22,11 @@ from agent.steps import step_statuses
 logger = logging.getLogger(__name__)
 
 
-def run_step(run: dict, total: int, name: str, fn: Callable[[], Any]) -> tuple[bool, Any]:
-    """Run one step, time it, record it in `run`, and print one progress line."""
+def run_step(run: dict, run_dir: Path, total: int, name: str, fn: Callable[[], Any]) -> tuple[bool, Any]:
+    """Run one step, time it, record it in `run` (saved before and after), and print progress."""
     print(f"[{len(run['steps']) + 1}/{total}] {name:<10}", end=" ", flush=True)
+    run["current_step"] = name
+    runs_store.save_run(run_dir, run)
     tokens_before = len(llm.usage_log)
     start = time.monotonic()
     try:
@@ -38,12 +40,9 @@ def run_step(run: dict, total: int, name: str, fn: Callable[[], Any]) -> tuple[b
     run["steps"].append({"name": name, "status": "ok" if ok else "failed", "duration_sec": duration})
     for usage in llm.usage_log[tokens_before:]:
         run["tokens"].append({"step": name, **usage})
+    runs_store.save_run(run_dir, run)
     print(f"{'ok' if ok else 'FAILED'} ({duration}s)")
     return ok, result
-
-
-def save_json(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def hide_username(text: str, username: str) -> str:
@@ -66,48 +65,55 @@ def run_pipeline(
     username: str | None = None,
     password: str | None = None,
     target_url: str | None = None,
+    run_id: str | None = None,
+    run_dir: Path | None = None,
 ) -> tuple[dict, Path]:
     """Run all steps in one run folder; stop at the first failing step.
 
     If username and password are given, `url` is the login page: log in first and
     use that session (deleted at the end) for reading the page and executing.
+    run_id/run_dir let the API create the run first; otherwise a new one is created.
+    run.json is saved at the start ("running") and after every step.
     """
-    started = datetime.now()
-    run_dir = config.OUTPUT_DIR / "runs" / started.strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    if not run_dir:
+        run_id, run_dir = runs_store.create_run()
     login = bool(username and password)
     state_path = run_dir / "auth_state.json" if login else None
     total = 5 if login else 4
     run: dict = {
-        "scenario": scenario, "url": url, "target_url": target_url, "login": login,
-        "started_at": started.isoformat(timespec="seconds"),
-        "status": "error", "failed_step": None, "error": None,
+        "run_id": run_id, "scenario": scenario, "url": url, "target_url": target_url,
+        "login": login, "fake_ai": config.FAKE_AI,
+        "started_at": datetime.now().isoformat(timespec="seconds"),
+        "status": "running", "current_step": None, "failed_step": None, "error": None,
         "steps": [], "tokens": [], "executor": None,
     }
+    runs_store.save_run(run_dir, run)
 
     try:
         ok, page_url = True, url
         if login:
             ok, landed = run_step(
-                run, total, "Login", lambda: login_step(url, username, password, state_path)
+                run, run_dir, total, "Login", lambda: login_step(url, username, password, state_path)
             )
             page_url = target_url or landed
         if ok:
             ok, page = run_step(
-                run, total, "Read page",
+                run, run_dir, total, "Read page",
                 lambda: read_page(page_url, use_auth=use_auth, state_path=state_path),
             )
         if ok:
             if login:  # keep the username out of page.json and away from Claude
                 page["snapshot"] = hide_username(page["snapshot"], username)
-            save_json(run_dir / "page.json", page)
-            ok, plan = run_step(run, total, "Plan", lambda: make_plan(scenario, page, logged_in=login))
+            runs_store.save_file(run_dir, "page.json", page)
+            plan_fn = fake_plan if config.FAKE_AI else lambda: make_plan(scenario, page, logged_in=login)
+            ok, plan = run_step(run, run_dir, total, "Plan", plan_fn)
         if ok:
-            save_json(run_dir / "plan.json", plan)
-            ok, script = run_step(run, total, "Develop", lambda: write_script(plan, page, run_dir))
+            runs_store.save_file(run_dir, "plan.json", plan)
+            dev_fn = (lambda: fake_script(run_dir)) if config.FAKE_AI else lambda: write_script(plan, page, run_dir)
+            ok, script = run_step(run, run_dir, total, "Develop", dev_fn)
         if ok:
             ok, result = run_step(
-                run, total, "Execute",
+                run, run_dir, total, "Execute",
                 lambda: run_test(
                     str(script), run_dir=str(run_dir), use_auth=use_auth,
                     state_path=state_path, username=username, password=password,
@@ -124,15 +130,20 @@ def run_pipeline(
             run["videos"] = [os.path.relpath(v, run_dir) for v in result["videos"]]
             shots = result["screenshots"]
             run["final_screenshot"] = os.path.relpath(shots[-1], run_dir) if shots else None
-
-        run["finished_at"] = datetime.now().isoformat(timespec="seconds")
-        run["duration_sec"] = round(sum(s["duration_sec"] for s in run["steps"]), 2)
-        save_json(run_dir / "run.json", run)
-        report = write_report(run, run_dir)
+    except Exception as exc:  # unexpected bug: never leave the run "running"
+        logger.exception("Run crashed")
+        run["error"] = f"{type(exc).__name__}: {exc}"
     finally:
         if state_path:  # contains session cookies
             state_path.unlink(missing_ok=True)
+        if run["status"] == "running":  # a step failed before Execute finished
+            run["status"] = "error"
+        run["current_step"] = None
+        run["finished_at"] = datetime.now().isoformat(timespec="seconds")
+        run["duration_sec"] = round(sum(s["duration_sec"] for s in run["steps"]), 2)
+        runs_store.save_run(run_dir, run)
 
+    report = write_report(run, run_dir)
     if password:  # safety check: the password must never end up in the outputs
         for path in (run_dir / "run.json", report):
             if password in path.read_text(encoding="utf-8"):

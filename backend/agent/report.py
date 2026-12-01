@@ -89,6 +89,8 @@ def write_report(run: dict, run_dir: Path) -> Path:
         f"<p><span class='badge' style='background:{COLORS.get(status, COLORS['error'])}'>"
         f"{escape(status)}</span> &nbsp; {run.get('duration_sec', 0)}s total &middot; {tokens} tokens</p>"
     )
+    if run.get("fake_ai"):
+        body += "<p class='alert'><b>FAKE AI</b>: plan and script came from fixtures, not from Claude.</p>"
     if run.get("failed_step"):
         body += (f"<p class='alert'><b>Failed at step: {escape(run['failed_step'])}</b><br>"
                  f"{escape(run.get('error') or '')}</p>")

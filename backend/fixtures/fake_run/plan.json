@@ -1,0 +1,55 @@
+{
+  "test_name": "filter_active_todos",
+  "summary": "Verifies that after adding three todos and completing one, the Active filter shows the two remaining active todos.",
+  "start_url": "https://demo.playwright.dev/todomvc/#/",
+  "steps": [
+    {
+      "step": 1,
+      "action": "Type the first todo and press Enter",
+      "target": "textbox \"What needs to be done?\"",
+      "value": "Buy milk",
+      "expected": "A todo item 'Buy milk' appears in the list"
+    },
+    {
+      "step": 2,
+      "action": "Type the second todo and press Enter",
+      "target": "textbox \"What needs to be done?\"",
+      "value": "Walk dog",
+      "expected": "A todo item 'Walk dog' appears in the list"
+    },
+    {
+      "step": 3,
+      "action": "Type the third todo and press Enter",
+      "target": "textbox \"What needs to be done?\"",
+      "value": "Write report",
+      "expected": "A todo item 'Write report' appears in the list and the counter shows '3 items left'"
+    },
+    {
+      "step": 4,
+      "action": "Click the completion checkbox for the first todo",
+      "target": "checkbox \"Toggle Todo\" for 'Buy milk'",
+      "value": null,
+      "expected": "The 'Buy milk' item is marked completed and the counter shows '2 items left'"
+    },
+    {
+      "step": 5,
+      "action": "Click the Active filter link",
+      "target": "link \"Active\"",
+      "value": null,
+      "expected": "Only active (non-completed) todos are displayed"
+    },
+    {
+      "step": 6,
+      "action": "Count the visible todo items",
+      "target": "todo list items",
+      "value": null,
+      "expected": "Exactly two todos are visible: 'Walk dog' and 'Write report'"
+    }
+  ],
+  "final_expected": "After completing one of three todos and filtering by Active, exactly two active todos ('Walk dog' and 'Write report') remain visible and the counter shows '2 items left'.",
+  "assumptions": [
+    "Each added todo renders a list item with a 'Toggle Todo' checkbox; these elements are not in the start page map because the list is empty initially.",
+    "A filter navigation with an 'Active' link appears once todos exist; it is not in the start page map.",
+    "An items-left counter (e.g. '2 items left') is displayed by the footer after todos are added."
+  ]
+}

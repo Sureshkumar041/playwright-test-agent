@@ -33,3 +33,7 @@ APP_PASSWORD: str | None = os.getenv("APP_PASSWORD") or None
 AUTH_STATE_PATH: Path = _path("AUTH_STATE_PATH", "auth.json")
 HEADLESS: bool = _bool("HEADLESS", True)
 SNAPSHOT_MAX_CHARS: int = int(os.getenv("SNAPSHOT_MAX_CHARS") or 15000)
+
+# Fake AI mode: Plan and Develop load fixtures/fake_run/ instead of calling Claude.
+FAKE_AI: bool = _bool("FAKE_AI", False)
+FAKE_RUN_DIR = BACKEND_DIR / "fixtures" / "fake_run"
