@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """You are a senior QA automation engineer writing a Playwright test in Python.
 You get a test plan (JSON) and a "page map": the accessibility (aria) snapshot of the start page.
 
-Return ONLY Python code. No markdown, no code fences, no explanation before or after it.
+Return the script inside ONE ```python ... ``` block, with nothing after it.
 
 Rules for the script:
 - pytest-playwright, sync API: `from playwright.sync_api import Page, expect`
@@ -29,6 +29,8 @@ Rules for the script:
 - No time.sleep() and no page.wait_for_timeout(): rely on Playwright's auto-waiting and expect retries.
 - Credentials: replace the {APP_USERNAME} / {APP_PASSWORD} placeholders with
   os.environ["APP_USERNAME"] / os.environ["APP_PASSWORD"]. Never hardcode them.
+- Never use credential values in assertions or messages (for example, no
+  to_have_value(os.environ[...])). Only use them in fill().
 - A short comment above each step: "# Step N: <action>".
 - A module docstring with the plan's summary."""
 
@@ -45,7 +47,12 @@ def build_user_prompt(plan: dict, page: dict) -> str:
 
 
 def clean_code(text: str) -> str:
-    """Strip ``` fences (if any) and surrounding whitespace."""
+    """Return the first ```python (or ```) block; ignore any text outside it."""
+    for pattern in (r"```python[^\n]*\n(.*?)```", r"```[^\n]*\n(.*?)```"):
+        match = re.search(pattern, text, re.DOTALL)
+        if match:
+            return match.group(1).strip() + "\n"
+    # No complete fenced block: fall back to the whole text.
     code = text.strip()
     if code.startswith("```"):
         code = code.split("\n", 1)[1] if "\n" in code else ""

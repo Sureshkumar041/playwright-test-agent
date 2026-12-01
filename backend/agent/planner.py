@@ -64,6 +64,10 @@ def parse_plan(text: str) -> dict:
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else ""
         cleaned = cleaned.rsplit("```", 1)[0].strip()
+    # Keep only the JSON object, ignoring stray text before or after it.
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start != -1 and end > start:
+        cleaned = cleaned[start : end + 1]
     try:
         plan = json.loads(cleaned)
     except json.JSONDecodeError as exc:
