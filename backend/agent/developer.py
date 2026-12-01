@@ -20,11 +20,14 @@ You get a test plan (JSON) and a "page map": the accessibility (aria) snapshot o
 Return the script inside ONE ```python ... ``` block, with nothing after it.
 
 Rules for the script:
+- Only implement the steps in the plan. Do not add extra clicks or actions.
 - pytest-playwright, sync API: `from playwright.sync_api import Page, expect`
 - Exactly one test function named test_<test_name from the plan>, taking the `page: Page` fixture.
 - Start with page.goto(<start_url from the plan>).
 - Locators: prefer get_by_role, get_by_label, get_by_placeholder, get_by_text, get_by_test_id,
   using names from the page map. Use CSS selectors only when nothing else fits. No XPath.
+- When you use name= with get_by_role, get_by_label or get_by_text and you use the full
+  name from the page map, add exact=True. Every locator must match exactly one element.
 - Assertions with expect(...) for each step's "expected" and for "final_expected".
 - No time.sleep() and no page.wait_for_timeout(): rely on Playwright's auto-waiting and expect retries.
 - Credentials: replace the {APP_USERNAME} / {APP_PASSWORD} placeholders with

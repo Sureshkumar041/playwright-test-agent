@@ -17,10 +17,15 @@ logger = logging.getLogger(__name__)
 NETWORKIDLE_TIMEOUT_MS = 5000
 
 
-def read_page(url: str, use_auth: bool = False) -> dict:
-    """Load `url` in Chromium and return its title, final URL and aria snapshot."""
+def read_page(url: str, use_auth: bool = False, state_path: Path | None = None) -> dict:
+    """Load `url` in Chromium and return its title, final URL and aria snapshot.
+
+    state_path (a saved session) takes precedence over use_auth / AUTH_STATE_PATH.
+    """
     storage_state = None
-    if use_auth:
+    if state_path:
+        storage_state = str(state_path)
+    elif use_auth:
         if not config.AUTH_STATE_PATH.exists():
             raise FileNotFoundError(
                 f"Auth state file not found: {config.AUTH_STATE_PATH}\n"
@@ -35,7 +40,7 @@ def read_page(url: str, use_auth: bool = False) -> dict:
             context = browser.new_context(storage_state=storage_state)
             page = context.new_page()
 
-            logger.info("Opening %s (auth=%s)", url, use_auth)
+            logger.info("Opening %s (auth=%s)", url, bool(storage_state))
             page.goto(url, wait_until="domcontentloaded")
             try:
                 page.wait_for_load_state("networkidle", timeout=NETWORKIDLE_TIMEOUT_MS)

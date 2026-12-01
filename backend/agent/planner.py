@@ -44,14 +44,20 @@ Rules:
 - If a step needs an element that is not in the page map (e.g. on a later page),
   still write the step, and add a note about it in "assumptions".
 - Keep the plan short: only the steps needed for the scenario.
-- For login credentials, never invent values: use the placeholders {APP_USERNAME} and {APP_PASSWORD}."""
+- For login credentials, never invent values: use the placeholders {APP_USERNAME} and {APP_PASSWORD}.
+- Only include actions the scenario asks for. Never click buttons or links that submit, save,
+  delete, send, approve, punch in/out or otherwise change data, unless the scenario
+  explicitly asks for that action."""
 
 
-def build_user_prompt(scenario: str, page: dict) -> str:
+def build_user_prompt(scenario: str, page: dict, logged_in: bool = False) -> str:
     """Combine the scenario and the page_reader result into the user message."""
     note = "\n(Note: the page map was truncated.)" if page["truncated"] else ""
+    login_note = (
+        "The browser is already logged in. Do not include login steps.\n\n" if logged_in else ""
+    )
     return (
-        f"Scenario:\n{scenario}\n\n"
+        f"{login_note}Scenario:\n{scenario}\n\n"
         f"Start page URL: {page['url']}\n"
         f"Page title: {page['title']}\n\n"
         f"Page map (aria snapshot):\n{page['snapshot']}{note}"
@@ -85,10 +91,10 @@ def parse_plan(text: str) -> dict:
     return plan
 
 
-def make_plan(scenario: str, page: dict) -> dict:
+def make_plan(scenario: str, page: dict, logged_in: bool = False) -> dict:
     """Ask Claude (one call) for a test plan for `scenario` on the given page."""
     logger.info("Planning scenario: %s", scenario)
-    return parse_plan(ask_claude(SYSTEM_PROMPT, build_user_prompt(scenario, page)))
+    return parse_plan(ask_claude(SYSTEM_PROMPT, build_user_prompt(scenario, page, logged_in)))
 
 
 def main() -> None:

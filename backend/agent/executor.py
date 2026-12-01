@@ -22,8 +22,15 @@ def run_test(
     run_dir: str | None = None,
     use_auth: bool = False,
     timeout: int = DEFAULT_TIMEOUT_SEC,
+    state_path: Path | None = None,
+    username: str | None = None,
+    password: str | None = None,
 ) -> dict:
-    """Run one test script with pytest and return a summary of the results."""
+    """Run one test script with pytest and return a summary of the results.
+
+    state_path (a saved session) takes precedence over use_auth / AUTH_STATE_PATH.
+    username/password are passed to pytest only, as APP_USERNAME / APP_PASSWORD.
+    """
     script = Path(script_path).resolve()
     out = (
         Path(run_dir)
@@ -34,8 +41,14 @@ def run_test(
     out.mkdir(parents=True, exist_ok=True)
     xml_path, log_path = out / "results.xml", out / "pytest_output.log"
 
-    env = os.environ.copy()
-    if use_auth:
+    env = os.environ.copy()  # the subprocess gets a copy; os.environ is not changed
+    if username is not None:
+        env["APP_USERNAME"] = username
+    if password is not None:
+        env["APP_PASSWORD"] = password
+    if state_path:
+        env["PW_STORAGE_STATE"] = str(Path(state_path).resolve())
+    elif use_auth:
         if not config.AUTH_STATE_PATH.exists():
             raise FileNotFoundError(
                 f"Auth state file not found: {config.AUTH_STATE_PATH}\n"
