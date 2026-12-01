@@ -50,12 +50,17 @@ Rules:
   explicitly asks for that action."""
 
 
-def build_user_prompt(scenario: str, page: dict, logged_in: bool = False) -> str:
+LOGIN_NOTES = {
+    "before_test": "The browser is already logged in. Do not include login steps.",
+    "in_test": "The test must log in itself. Use the placeholders {APP_USERNAME} and "
+    "{APP_PASSWORD} for the credentials.",
+}
+
+
+def build_user_prompt(scenario: str, page: dict, login_mode: str | None = None) -> str:
     """Combine the scenario and the page_reader result into the user message."""
     note = "\n(Note: the page map was truncated.)" if page["truncated"] else ""
-    login_note = (
-        "The browser is already logged in. Do not include login steps.\n\n" if logged_in else ""
-    )
+    login_note = f"{LOGIN_NOTES[login_mode]}\n\n" if login_mode else ""
     return (
         f"{login_note}Scenario:\n{scenario}\n\n"
         f"Start page URL: {page['url']}\n"
@@ -91,10 +96,10 @@ def parse_plan(text: str) -> dict:
     return plan
 
 
-def make_plan(scenario: str, page: dict, logged_in: bool = False) -> dict:
+def make_plan(scenario: str, page: dict, login_mode: str | None = None) -> dict:
     """Ask Claude (one call) for a test plan for `scenario` on the given page."""
     logger.info("Planning scenario: %s", scenario)
-    return parse_plan(ask_claude(SYSTEM_PROMPT, build_user_prompt(scenario, page, logged_in)))
+    return parse_plan(ask_claude(SYSTEM_PROMPT, build_user_prompt(scenario, page, login_mode)))
 
 
 def main() -> None:

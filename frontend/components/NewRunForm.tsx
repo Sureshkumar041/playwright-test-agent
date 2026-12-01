@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useLayoutEffect, useState } from "react";
 import { ApiError, startRun } from "@/lib/api";
+import type { LoginMode } from "@/lib/types";
 import { Field, inputClass } from "./Field";
+import LoginFields from "./LoginFields";
 
 export default function NewRunForm() {
   const router = useRouter();
@@ -12,6 +14,7 @@ export default function NewRunForm() {
   const [scenario, setScenario] = useState("");
   const [targetUrl, setTargetUrl] = useState("");
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [loginMode, setLoginMode] = useState<LoginMode>("before_test");
   // Credentials live only in this component's state and are cleared on submit.
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -26,6 +29,7 @@ export default function NewRunForm() {
     setScenario("");
     setTargetUrl("");
     setNeedsLogin(false);
+    setLoginMode("before_test");
     setUsername("");
     setPassword("");
     setBusy(false);
@@ -52,7 +56,7 @@ export default function NewRunForm() {
       url: url.trim(),
       scenario: scenario.trim(),
       target_url: targetUrl.trim() || undefined,
-      ...(needsLogin ? { username, password } : {}),
+      ...(needsLogin ? { username, password, login_mode: loginMode } : {}),
     };
     setUsername("");
     setPassword("");
@@ -99,19 +103,10 @@ export default function NewRunForm() {
           This app needs login
         </label>
         {needsLogin && (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field
-              id="username" label="Username" required value={username}
-              onChange={(e) => setUsername(e.target.value)} autoComplete="off"
-            />
-            <Field
-              id="password" label="Password" type="password" required value={password}
-              onChange={(e) => setPassword(e.target.value)} autoComplete="new-password"
-            />
-            <p className="text-sm text-muted sm:col-span-2">
-              Used for this run only. Not saved, logged or sent to Claude.
-            </p>
-          </div>
+          <LoginFields
+            mode={loginMode} username={username} password={password}
+            onMode={setLoginMode} onUsername={setUsername} onPassword={setPassword}
+          />
         )}
       </div>
 

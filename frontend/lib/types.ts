@@ -3,6 +3,7 @@
 
 export type RunStatus = "running" | "passed" | "failed" | "error";
 export type StepResult = "passed" | "failed" | "not_run" | "unknown";
+export type LoginMode = "before_test" | "in_test";
 
 export interface PipelineStep {
   name: string;
@@ -66,6 +67,7 @@ export interface Run {
   url: string;
   target_url?: string | null;
   login?: boolean;
+  login_mode?: LoginMode | null;
   fake_ai?: boolean;
   started_at: string;
   finished_at?: string;

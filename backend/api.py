@@ -9,6 +9,7 @@ import logging
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -45,6 +46,8 @@ class RunRequest(BaseModel):
     username: str | None = None
     password: SecretStr | None = None  # SecretStr: never shown in repr or logs
     target_url: str | None = None
+    # before_test: log in first, then test the pages after login. in_test: test the login itself.
+    login_mode: Literal["before_test", "in_test"] = "before_test"
 
 
 @app.exception_handler(RequestValidationError)
@@ -62,7 +65,7 @@ def _background_run(req: RunRequest, run_id: str, run_dir) -> None:
             req.url, req.scenario,
             username=req.username,
             password=req.password.get_secret_value() if req.password else None,
-            target_url=req.target_url, run_id=run_id, run_dir=run_dir,
+            target_url=req.target_url, login_mode=req.login_mode, run_id=run_id, run_dir=run_dir,
         )
     except Exception:
         logger.exception("Run %s failed", run_id)

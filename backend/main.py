@@ -45,9 +45,9 @@ def run_step(run: dict, run_dir: Path, total: int, name: str, fn: Callable[[], A
     return ok, result
 
 
-def hide_username(text: str, username: str) -> str:
-    """Replace every occurrence of the username with the {APP_USERNAME} placeholder."""
-    return text.replace(username, "{APP_USERNAME}")
+def hide_credentials(text: str, username: str, password: str) -> str:
+    """Replace the username and password with their placeholders (a page may show them)."""
+    return text.replace(password, "{APP_PASSWORD}").replace(username, "{APP_USERNAME}")
 
 
 def login_step(login_url: str, username: str, password: str, state_path: Path) -> str:
@@ -65,24 +65,29 @@ def run_pipeline(
     username: str | None = None,
     password: str | None = None,
     target_url: str | None = None,
+    login_mode: str = "before_test",
     run_id: str | None = None,
     run_dir: Path | None = None,
 ) -> tuple[dict, Path]:
     """Run all steps in one run folder; stop at the first failing step.
 
-    If username and password are given, `url` is the login page: log in first and
-    use that session (deleted at the end) for reading the page and executing.
+    If username and password are given, `url` is the login page. login_mode "before_test":
+    log in first and use that session (deleted at the end) for reading the page and executing.
+    "in_test": no Login step; the generated test logs in itself with APP_USERNAME / APP_PASSWORD.
     run_id/run_dir let the API create the run first; otherwise a new one is created.
     run.json is saved at the start ("running") and after every step.
     """
     if not run_dir:
         run_id, run_dir = runs_store.create_run()
-    login = bool(username and password)
+    if login_mode not in ("before_test", "in_test"):
+        raise ValueError(f"Unknown login_mode: {login_mode!r}")
+    credentials = bool(username and password)
+    login = credentials and login_mode == "before_test"  # run the Login step first
     state_path = run_dir / "auth_state.json" if login else None
     total = 5 if login else 4
     run: dict = {
         "run_id": run_id, "scenario": scenario, "url": url, "target_url": target_url,
-        "login": login, "fake_ai": config.FAKE_AI,
+        "login": login, "login_mode": login_mode if credentials else None, "fake_ai": config.FAKE_AI,
         "started_at": datetime.now().isoformat(timespec="seconds"),
         "status": "running", "current_step": None, "failed_step": None, "error": None,
         "steps": [], "tokens": [], "executor": None,
@@ -102,10 +107,10 @@ def run_pipeline(
                 lambda: read_page(page_url, use_auth=use_auth, state_path=state_path),
             )
         if ok:
-            if login:  # keep the username out of page.json and away from Claude
-                page["snapshot"] = hide_username(page["snapshot"], username)
+            if credentials:  # keep credentials out of page.json and away from Claude
+                page["snapshot"] = hide_credentials(page["snapshot"], username, password)
             runs_store.save_file(run_dir, "page.json", page)
-            plan_fn = fake_plan if config.FAKE_AI else lambda: make_plan(scenario, page, logged_in=login)
+            plan_fn = fake_plan if config.FAKE_AI else lambda: make_plan(scenario, page, login_mode=run["login_mode"])
             ok, plan = run_step(run, run_dir, total, "Plan", plan_fn)
         if ok:
             runs_store.save_file(run_dir, "plan.json", plan)
@@ -145,8 +150,8 @@ def run_pipeline(
 
     report = write_report(run, run_dir)
     if password:  # safety check: the password must never end up in the outputs
-        for path in (run_dir / "run.json", report):
-            if password in path.read_text(encoding="utf-8"):
+        for path in (run_dir / "run.json", run_dir / "page.json", report):
+            if path.exists() and password in path.read_text(encoding="utf-8"):
                 logger.error("SECURITY: the password appears in %s", path)
     return run, report
 

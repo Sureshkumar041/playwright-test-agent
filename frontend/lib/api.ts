@@ -1,4 +1,4 @@
-import type { Run, RunSummary } from "./types";
+import type { LoginMode, Run, RunSummary } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8100").replace(/\/$/, "");
 
@@ -32,6 +32,7 @@ export interface NewRun {
   target_url?: string;
   username?: string;
   password?: string;
+  login_mode?: LoginMode;
 }
 
 export const getHealth = () => request<{ status: string; fake_ai: boolean }>("/api/health");

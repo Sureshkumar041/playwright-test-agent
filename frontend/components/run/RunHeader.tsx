@@ -6,6 +6,9 @@ import type { Run } from "@/lib/types";
 
 export default function RunHeader({ run }: { run: Run }) {
   const tokens = run.tokens.reduce((sum, t) => sum + t.input_tokens + t.output_tokens, 0);
+  // Older runs have no login_mode; a Login step then means "before_test".
+  const mode = run.login_mode ?? (run.login ? "before_test" : null);
+  const loginLabel = mode === "in_test" ? "Login tested in the script" : mode ? "Logged in before the test" : null;
   return (
     <header>
       <Link href="/runs" className="text-sm text-muted hover:text-ink">All runs</Link>
@@ -23,6 +26,7 @@ export default function RunHeader({ run }: { run: Run }) {
         <Meta label="Started">{formatDate(run.started_at)}</Meta>
         {run.duration_sec != null && <Meta label="Duration">{formatDuration(run.duration_sec)}</Meta>}
         <Meta label="Usage">{formatTokens(tokens, run.fake_ai)}</Meta>
+        {loginLabel && <Meta label="Login">{loginLabel}</Meta>}
         {run.fake_ai && <Meta label="Mode"><span className="text-error">Fake AI</span></Meta>}
       </dl>
     </header>
