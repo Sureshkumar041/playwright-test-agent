@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1b1d22;
+  --color-paper: #f7f7f4;
+  --color-surface: #ffffff;
+  --color-rule: #deddd6;
+  --color-muted: #686b73;
+  --color-passed: #18794e;
+  --color-failed: #c0392b;
+  --color-error: #a35f00;
+  --color-running: #2350c8;
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-running);
+  outline-offset: 2px;
+}
+
+/* Running step: a slow ring, only when motion is allowed. */
+@keyframes ring {
+  0% { box-shadow: 0 0 0 0 rgb(35 80 200 / 0.35); }
+  100% { box-shadow: 0 0 0 8px rgb(35 80 200 / 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ring-pulse { animation: ring 1.6s ease-out infinite; }
+}

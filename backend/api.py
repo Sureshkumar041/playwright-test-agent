@@ -18,6 +18,7 @@ from pydantic import BaseModel, SecretStr
 import uvicorn
 
 from agent import config, runs_store
+from agent.steps import step_statuses
 from main import run_pipeline
 
 logger = logging.getLogger(__name__)
@@ -107,11 +108,14 @@ def get_run(run_id: str) -> dict:
         raise HTTPException(404, "Run not found")
     plan_path = runs_store.get_file_path(run_id, "plan.json")
     script_path = runs_store.get_file_path(run_id, "test_generated.py")
-    return {
-        **run,
-        "plan": json.loads(plan_path.read_text(encoding="utf-8")) if plan_path else None,
-        "script": script_path.read_text(encoding="utf-8") if script_path else None,
-    }
+    plan = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path else None
+    script = script_path.read_text(encoding="utf-8") if script_path else None
+    if "step_statuses" not in run and run.get("executor") and plan and script:
+        # Older run.json without per-step results: compute them for the response only.
+        computed = step_statuses(script, plan.get("steps", []), run["executor"])
+        run["step_statuses"] = computed["steps"]
+        run["final_check_failed"] = computed["final_check_failed"]
+    return {**run, "plan": plan, "script": script}
 
 
 @app.get("/api/runs/{run_id}/files/{path:path}")
