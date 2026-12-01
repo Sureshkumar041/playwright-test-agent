@@ -40,12 +40,19 @@ def read_page(url: str, use_auth: bool = False) -> dict:
             try:
                 page.wait_for_load_state("networkidle", timeout=NETWORKIDLE_TIMEOUT_MS)
             except PlaywrightTimeoutError:
-                logger.warning("networkidle not reached within %d ms; continuing", NETWORKIDLE_TIMEOUT_MS)
+                logger.warning(
+                    "networkidle not reached within %d ms; continuing",
+                    NETWORKIDLE_TIMEOUT_MS,
+                )
 
             snapshot = page.locator("body").aria_snapshot()
             truncated = len(snapshot) > config.SNAPSHOT_MAX_CHARS
             if truncated:
-                logger.warning("Snapshot is %d chars; truncating to %d", len(snapshot), config.SNAPSHOT_MAX_CHARS)
+                logger.warning(
+                    "Snapshot is %d chars; truncating to %d",
+                    len(snapshot),
+                    config.SNAPSHOT_MAX_CHARS,
+                )
                 snapshot = snapshot[: config.SNAPSHOT_MAX_CHARS]
 
             return {
@@ -73,11 +80,17 @@ def save_result(result: dict) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Capture a page's aria snapshot.")
     parser.add_argument("--url", required=True, help="Page URL to read")
-    parser.add_argument("--auth", action="store_true", help="Use saved auth state (AUTH_STATE_PATH)")
-    parser.add_argument("--save", action="store_true", help="Save result JSON to output/snapshots/")
+    parser.add_argument(
+        "--auth", action="store_true", help="Use saved auth state (AUTH_STATE_PATH)"
+    )
+    parser.add_argument(
+        "--save", action="store_true", help="Save result JSON to output/snapshots/"
+    )
     args = parser.parse_args()
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
+    )
 
     result = read_page(args.url, use_auth=args.auth)
     print(f"Title:     {result['title']}")

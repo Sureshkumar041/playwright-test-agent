@@ -11,7 +11,14 @@ from agent.page_reader import read_page
 
 logger = logging.getLogger(__name__)
 
-REQUIRED_KEYS = ["test_name", "summary", "start_url", "steps", "final_expected", "assumptions"]
+REQUIRED_KEYS = [
+    "test_name",
+    "summary",
+    "start_url",
+    "steps",
+    "final_expected",
+    "assumptions",
+]
 
 SYSTEM_PROMPT = """You are a QA engineer planning an automated UI test (Playwright).
 You get a test scenario and a "page map": the accessibility (aria) snapshot of the start page.
@@ -43,10 +50,12 @@ Rules:
 def build_user_prompt(scenario: str, page: dict) -> str:
     """Combine the scenario and the page_reader result into the user message."""
     note = "\n(Note: the page map was truncated.)" if page["truncated"] else ""
-    return (f"Scenario:\n{scenario}\n\n"
-            f"Start page URL: {page['url']}\n"
-            f"Page title: {page['title']}\n\n"
-            f"Page map (aria snapshot):\n{page['snapshot']}{note}")
+    return (
+        f"Scenario:\n{scenario}\n\n"
+        f"Start page URL: {page['url']}\n"
+        f"Page title: {page['title']}\n\n"
+        f"Page map (aria snapshot):\n{page['snapshot']}{note}"
+    )
 
 
 def parse_plan(text: str) -> dict:
@@ -58,9 +67,15 @@ def parse_plan(text: str) -> dict:
     try:
         plan = json.loads(cleaned)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Claude did not return valid JSON ({exc}).\nRaw response:\n{text}") from exc
+        raise ValueError(
+            f"Claude did not return valid JSON ({exc}).\nRaw response:\n{text}"
+        ) from exc
 
-    missing = [key for key in REQUIRED_KEYS if key not in plan] if isinstance(plan, dict) else REQUIRED_KEYS
+    missing = (
+        [key for key in REQUIRED_KEYS if key not in plan]
+        if isinstance(plan, dict)
+        else REQUIRED_KEYS
+    )
     if missing:
         raise ValueError(f"Plan is missing keys {missing}.\nRaw response:\n{text}")
     return plan
@@ -76,11 +91,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Create a test plan with Claude.")
     parser.add_argument("--url", required=True, help="Start page URL")
     parser.add_argument("--scenario", required=True, help="Plain-English test scenario")
-    parser.add_argument("--auth", action="store_true", help="Use saved auth state (AUTH_STATE_PATH)")
-    parser.add_argument("--dry-run", action="store_true", help="Print the prompts and stop (no API call)")
+    parser.add_argument(
+        "--auth", action="store_true", help="Use saved auth state (AUTH_STATE_PATH)"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the prompts and stop (no API call)",
+    )
     args = parser.parse_args()
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
+    )
     page = read_page(args.url, use_auth=args.auth)
 
     if args.dry_run:
@@ -97,8 +120,10 @@ def main() -> None:
     print(f"Start:    {plan['start_url']}")
     print("Steps:")
     for s in plan["steps"]:
-        print(f"  {s.get('step')}. {s.get('action')} -> {s.get('target')}"
-              + (f" | value: {s['value']}" if s.get("value") is not None else ""))
+        print(
+            f"  {s.get('step')}. {s.get('action')} -> {s.get('target')}"
+            + (f" | value: {s['value']}" if s.get("value") is not None else "")
+        )
         if s.get("expected"):
             print(f"     expect: {s['expected']}")
     print(f"Final:    {plan['final_expected']}")
@@ -108,8 +133,12 @@ def main() -> None:
 
     run_dir = config.OUTPUT_DIR / "runs" / datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "page.json").write_text(json.dumps(page, indent=2, ensure_ascii=False), encoding="utf-8")
-    (run_dir / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+    (run_dir / "page.json").write_text(
+        json.dumps(page, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (run_dir / "plan.json").write_text(
+        json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"\nSaved: {run_dir / 'page.json'}")
     print(f"Saved: {run_dir / 'plan.json'}")
 
